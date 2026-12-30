@@ -1,0 +1,37 @@
+#include <winver.h>
+#include "../build/version.h"
+
+// LumiBar preview mark, generated from brand/A.svg.
+1 ICON "lumibar.ico"
+2 ICON "lumibar.ico"
+1 24 "app.manifest"
+FLAG_RU BITMAP "flag_ru.bmp"  // Russian flag next to Русский in the Language menu (PR #1754)
+
+// The built-in UI languages: lang\*.txt joined by the build (see src/i18n.cpp).
+LANGS RCDATA "languages.txt"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION WB_VERSION_RESOURCE
+PRODUCTVERSION WB_VERSION_RESOURCE
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "LumiBar contributors"
+      VALUE "FileDescription", "LumiBar"
+      VALUE "InternalName", "LumiBar"
+      VALUE "LegalCopyright", "Copyright (C) 2026 BatteryHub and LumiBar contributors"
+      VALUE "ProductName", "LumiBar"
+      VALUE "FileVersion", WB_VERSION_STRING
+      VALUE "ProductVersion", WB_VERSION_STRING
+      VALUE "OriginalFilename", "LumiBar.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

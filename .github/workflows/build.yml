@@ -1,0 +1,53 @@
+name: LumiBar Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
+        with:
+          msystem: UCRT64
+          install: make mingw-w64-ucrt-x86_64-gcc
+      - name: Build public portable binaries
+        shell: msys2 {0}
+        run: |
+          set -eu
+          test ! -e third_party/chike.h
+          make -j2 lumibar-preview CHANNEL=dev
+          grep -qx absent build/chike_sdk.flag
+          grep -q '^#define WB_OFFICIAL_RELEASE 0' build/version.h
+      - name: Run taskbar and application tests
+        shell: msys2 {0}
+        run: make test-taskbar test-lumibar CHANNEL=dev
+      - run: python tests/lumi_zh_test.py
+      - run: node --check prototype/app.js
+      - name: Stage portable files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path dist/docs -Force | Out-Null
+          Copy-Item -LiteralPath @(
+            'LumiBar.exe','LumiBar.Taskbar.dll','LumiBar.Taskbar.exe','runtime.json',
+            'VersionSwitch.ps1','版本管理.cmd','InterfaceCheck.exe','DeviceCheck.ps1','充电诊断.cmd',
+            'RedmiCheck.exe','RedmiCheck.ps1','Redmi诊断.cmd',
+            'README.md','README.upstream.md','NOTICE.md','LICENSE','PRIVACY.md'
+          ) -Destination dist
+          Copy-Item -LiteralPath 'docs/Devices.md','docs/Redmi.md' -Destination dist/docs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: LumiBar-Windows-x64
+          path: dist/
+          if-no-files-found: error
