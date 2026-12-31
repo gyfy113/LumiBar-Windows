@@ -91,7 +91,15 @@ int main(){
         Options o{bool(mask&1),bool(mask&2),bool(mask&4)};
         auto white=o.white&&!o.highContrast?Change::WhiteText:Change::Leave;
         auto clear=o.transparent&&!o.highContrast?Change::TransparentFill:Change::Leave;
-        for(auto name:{L"BackgroundFill",L"BackgroundStroke"})assert(match(bg,rect,name,o)==clear);
+        auto secondary=child({},canonical(L"TaskbarFrame",L""),L"");
+        auto control=child(secondary,canonical(L"TaskbarBackground",L"BackgroundControl"),L"BackgroundControl");
+        for(auto name:{L"BackgroundFill",L"BackgroundStroke"}){
+            assert(match(bg,rect,name,o)==clear);
+            assert(match(child(control,L"Grid",L""),canonical(L"Rectangle",name),name,o)==clear);
+            assert(match(secondary,rect,name,o)==Change::Leave);
+            assert(match(child(control,L"Popup",L""),rect,name,o)==Change::Leave);
+            assert(match(child(tray,L"Taskbar.TaskbarBackground",L""),rect,name,o)==Change::Leave);
+        }
         for(auto name:{L"TimeInnerTextBlock",L"DateInnerTextBlock",L"BatteryTextBlock"})
             assert(match(tray,text,name,o)==white);
         auto indicator=o.white&&!o.highContrast?Change::WhiteIndicator:Change::Leave;

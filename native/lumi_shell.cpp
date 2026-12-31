@@ -30,30 +30,31 @@ struct Changed {
     // controls during apply(), so keep each COM reference until this pass ends.
     std::vector<std::pair<InstanceHandle,Target>> snapshot;
     ComPtr<IXamlDiagnostics> diagnostics;
-    std::map<InstanceHandle,ComPtr<ABI::Windows::UI::Xaml::IDependencyObject>> trays;
-    bool dirty=false;
+    struct Frames {
+        std::map<InstanceHandle,ComPtr<ABI::Windows::UI::Xaml::IDependencyObject>> roots;
+        bool dirty=false;
+    } bars,trays;
     ULONGLONG nextScan=0;
     DWORD refreshes=0;
     bool refreshing=false;
-    void reconcile(){
-        if(!dirty||GetTickCount64()<nextScan)return;
-        nextScan=GetTickCount64()+1000;
+    void reconcile(Frames& frames,Root scope,Change action){
+        if(!frames.dirty)return;
         ComPtr<lumi::xaml::VisualTree> tree;
         if(FAILED(lumi::xaml::factory(L"Windows.UI.Xaml.Media.VisualTreeHelper",
             L"{e75758c4-d25d-4b1d-971f-596f17f12baa}",tree)))return;
-        dirty=false;
-        auto roots=trays;
+        frames.dirty=false;
+        auto roots=frames.roots;
         std::map<InstanceHandle,Target> found;
         auto recover=[&](IInspectable* item){
             InstanceHandle key=0;
             if(SUCCEEDED(diagnostics->GetHandleFromIInspectable(item,&key))&&key)
-                found.try_emplace(key,Target{item,Change::WhiteText,true});
+                found.try_emplace(key,Target{item,action,true});
         };
         for(auto& root:roots)
-            lumi::xaml::trayText(tree.Get(),root.second.Get(),Node{Root::Tray},recover);
+            lumi::xaml::recoverTargets(tree.Get(),root.second.Get(),Node{scope},recover);
         // A whole template may disappear without a Remove for each descendant.
         for(auto it=targets.begin();it!=targets.end();){
-            if(it->second.recovered&&!found.count(it->first))it=targets.erase(it);
+            if(it->second.recovered&&it->second.action==action&&!found.count(it->first))it=targets.erase(it);
             else ++it;
         }
         for(auto& [key,item]:found){
@@ -69,7 +70,11 @@ void CALLBACK cleanup(HWND,UINT,UINT_PTR id,DWORD){
         local->refreshing=true;
         try {
             const auto flags=get(local->owner,options);
-            if(flags&2)local->reconcile();
+            if(((flags&1&&local->bars.dirty)||(flags&2&&local->trays.dirty))&&GetTickCount64()>=local->nextScan){
+                local->nextScan=GetTickCount64()+1000;
+                if(flags&1)local->reconcile(local->bars,Root::Taskbar,Change::TransparentFill);
+                if(flags&2)local->reconcile(local->trays,Root::Tray,Change::WhiteText);
+            }
             auto& copy=local->snapshot;
             copy.reserve(local->targets.size());
             for(const auto& item:local->targets)copy.emplace_back(item.first,item.second);
@@ -197,8 +202,10 @@ struct Service final:IObjectWithSite,IVisualTreeServiceCallback2 {
             if(what==Remove){
                 if(local){
                     auto n=local->nodes.find(el.Handle);
-                    if(n!=local->nodes.end()&&n->second.root==Root::Tray)local->dirty=true;
-                    local->trays.erase(el.Handle);
+                    if(n!=local->nodes.end()&&n->second.root==Root::Tray)local->trays.dirty=true;
+                    if(local->bars.roots.erase(el.Handle)||(n!=local->nodes.end()&&n->second.background))
+                        local->bars.dirty=true;
+                    local->trays.roots.erase(el.Handle);
                     local->nodes.erase(el.Handle);
                     local->targets.erase(el.Handle);
                     if(!local->refreshing)local->brushes.erase(el.Handle);
@@ -208,11 +215,7 @@ struct Service final:IObjectWithSite,IVisualTreeServiceCallback2 {
             if(stop||!el.Type)return S_OK;
             View type(el.Type),name(el.Name?el.Name:L"");
             if(name==L"TimeInnerTextBlock"||name==L"BackgroundFill"||name==L"TaskbarFrame")++candidates;
-            if(type==L"TaskbarFrame"||name==L"TaskbarFrame")type=L"Taskbar.TaskbarFrame";
-            if(type==L"SystemTrayFrame"||name==L"SystemTrayFrame")type=L"SystemTray.SystemTrayFrame";
-            if(name==L"TaskbarBackground")type=L"Taskbar.TaskbarBackground";
-            if(type==L"Rectangle")type=L"Windows.UI.Xaml.Shapes.Rectangle";
-            if(type==L"TextBlock")type=L"Windows.UI.Xaml.Controls.TextBlock";
+            type=canonical(type,name);
             bool root=type==L"Taskbar.TaskbarFrame"||type==L"SystemTray.SystemTrayFrame";
             if(!local&&!root)return S_OK;
             if(!local){
@@ -223,20 +226,24 @@ struct Service final:IObjectWithSite,IVisualTreeServiceCallback2 {
                 if(!state->timer)return S_OK;
                 local=state.release();++pending;
             }
-            if(type==L"SystemTray.SystemTrayFrame"){
+            if(root){
+                auto& group=type==L"Taskbar.TaskbarFrame"?local->bars:local->trays;
                 ComPtr<IInspectable> frame;
-                ComPtr<ABI::Windows::UI::Xaml::IDependencyObject> tray;
-                if(SUCCEEDED(diagnostics->GetIInspectableFromHandle(el.Handle,&frame))&&frame&&SUCCEEDED(frame.As(&tray))){
+                ComPtr<ABI::Windows::UI::Xaml::IDependencyObject> element;
+                if(SUCCEEDED(diagnostics->GetIInspectableFromHandle(el.Handle,&frame))&&frame&&SUCCEEDED(frame.As(&element))){
                     local->diagnostics=diagnostics;
-                    local->trays[el.Handle]=tray;
-                    local->dirty=true;
+                    group.roots[el.Handle]=element;
+                    group.dirty=true;
                 }
             }
+            // Mark before the parent lookup. A new island can deliver descendants first.
+            if(type==L"Taskbar.TaskbarBackground"||name==L"BackgroundFill"||name==L"BackgroundStroke")
+                local->bars.dirty=true;
             if(name==L"InnerTextBlock"||name==L"LanguageInnerTextBlock"||
-               type==L"SystemTray.TextIconContent"||type==L"SystemTray.InputIndicatorButton")local->dirty=true;
+               type==L"SystemTray.TextIconContent"||type==L"SystemTray.InputIndicatorButton")local->trays.dirty=true;
 #ifdef LUMIBAR_ISLAND_TEST
             // Simulate a missing child notification during template replacement.
-            if(name==L"LanguageInnerTextBlock")return S_OK;
+            if(name==L"LanguageInnerTextBlock"||name==L"BackgroundControl")return S_OK;
 #endif
             auto found=local->nodes.find(rel.Parent);
             if(!root&&found==local->nodes.end())return S_OK;
@@ -244,7 +251,7 @@ struct Service final:IObjectWithSite,IVisualTreeServiceCallback2 {
             if(root)put(owner,frames,++roots);
             auto node=child(parent,type,name);
             local->nodes[el.Handle]=node;
-            if(node.root==Root::Tray&&!node.excluded)local->dirty=true;
+            if(node.root==Root::Tray&&!node.excluded)local->trays.dirty=true;
             if(!enabled(owner))return S_OK;
             // Keep candidates across theme changes. The UI timer owns apply/restore.
             auto change=match(parent,type,name,{true,true,false});

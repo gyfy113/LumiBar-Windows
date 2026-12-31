@@ -77,7 +77,7 @@ inline bool IsBluetoothHidPath(const std::wstring& path) {
            ContainsNoCase(path, L"{00001812-0000-1000-8000-00805f9b34fb}");
 }
 
-// Bluetooth address from a main device node id ("BTHENUM\DEV_6CFBED129847\..." or "BTHLE\DEV_..."), 0 if none.
+// Bluetooth address from a main device node id ("BTHENUM\DEV_021122334457\..." or "BTHLE\DEV_..."), 0 if none.
 inline std::uint64_t BtAddressFromInstance(const std::wstring& inst) {
     size_t p = inst.find(L"\\DEV_");
     if (p == std::wstring::npos || inst.size() < p + 5 + 12) return 0;

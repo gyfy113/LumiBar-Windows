@@ -33,9 +33,9 @@ int main(){
     ComPtr<IDesktopWindowXamlSourceNative> native;
     OK(source.As(&native));OK(native->AttachToWindow(h));
     ComPtr<Island> island;
-    IID iid{};
-    OK(IIDFromString(L"{d585bfe1-00ff-51be-ba1d-a1329956ea0a}",&iid));
-    OK(source->QueryInterface(iid,reinterpret_cast<void**>(island.GetAddressOf())));
+    IID iid{},islandId{};
+    OK(IIDFromString(L"{d585bfe1-00ff-51be-ba1d-a1329956ea0a}",&islandId));
+    OK(source->QueryInterface(islandId,reinterpret_cast<void**>(island.GetAddressOf())));
     ComPtr<IInspectable> content,ui;
     OK(parse(L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Name='TaskbarFrame'><Grid Name='TaskbarBackground'><Rectangle Name='BackgroundFill' Fill='Blue'/></Grid><TextBlock Name='TimeInnerTextBlock' Text='09:10'/><TextBlock Name='DateInnerTextBlock' Text='12/19'/><Rectangle Name='RunningIndicator' Fill='#99000000' Width='6' Height='3'/><Grid Name='SystemTrayFrame'><TextBlock Name='LanguageInnerTextBlock' Foreground='Black' Text='IME'/></Grid><TextBlock Name='Other' Text='ordinary'/></Grid>",content));
     OK(IIDFromString(L"{676d0be9-b65c-41c6-ba40-58cf87f201c1}",&iid));
@@ -65,6 +65,48 @@ int main(){
         return solid;
     };
     checkIme(false);
+    // A second island on the same shell UI thread. The test DLL deliberately
+    // drops the intermediate BackgroundControl Add, leaving no cached parent.
+    HWND second=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,500,60,nullptr,nullptr,wc.hInstance,nullptr);
+    assert(second);
+    ComPtr<IInspectable> source2,content2,ui2;
+    ComPtr<IDesktopWindowXamlSourceNative> native2;
+    ComPtr<Island> island2;
+    OK(creator->ActivateInstance(&source2));
+    OK(source2.As(&native2));OK(native2->AttachToWindow(second));
+    OK(source2->QueryInterface(islandId,reinterpret_cast<void**>(island2.GetAddressOf())));
+    OK(parse(L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Name='TaskbarFrame'>"
+             L"<Grid Name='BackgroundControl'><Grid Name='TaskbarBackground'>"
+             L"<Rectangle Name='BackgroundFill' Fill='Gray'/><Rectangle Name='BackgroundStroke' Fill='Red'/>"
+             L"</Grid></Grid></Grid>",content2));
+    OK(content2->QueryInterface(iid,reinterpret_cast<void**>(ui2.GetAddressOf())));
+    OK(island2->put_Content(ui2.Get()));
+    ComPtr<IDependencyObject> frame2,wrapper,bg2,bg1,shapes[3];
+    OK(content2.As(&frame2));
+    OK(tree->GetChild(frame2.Get(),0,&wrapper));
+    OK(tree->GetChild(wrapper.Get(),0,&bg2));
+    OK(tree->GetChild(grid.Get(),0,&bg1));
+    OK(tree->GetChild(bg1.Get(),0,&shapes[0]));
+    OK(tree->GetChild(bg2.Get(),0,&shapes[1]));
+    OK(tree->GetChild(bg2.Get(),1,&shapes[2]));
+    ComPtr<IDependencyProperty> fill;
+    OK(property(Change::TransparentFill,fill));
+    ComPtr<IInspectable> originals[3];
+    for(int j=0;j<3;++j)OK(shapes[j]->ReadLocalValue(fill.Get(),&originals[j]));
+    auto checkBars=[&](bool primary,bool secondary){
+        for(int j=0;j<3;++j){
+            ComPtr<IInspectable> current;
+            assert(shapes[j]->GetValue(fill.Get(),&current)==S_OK);
+            bool clear=j?secondary:primary;
+            assert(same(current.Get(),originals[j].Get())==!clear);
+            IID solidId{};
+            assert(SUCCEEDED(IIDFromString(L"{9d850850-66f3-48df-9a8f-824bd5e070af}",&solidId)));
+            ComPtr<IndicatorSolid> solid;
+            assert(SUCCEEDED(current->QueryInterface(solidId,reinterpret_cast<void**>(solid.GetAddressOf()))));
+            IndicatorColor c{};
+            assert(SUCCEEDED(solid->get_Color(&c))&&c.a==(clear?0:255));
+        }
+    };
     put(h,options,3);put(h,heartbeat,awakeMs());
     std::atomic<HRESULT> result{E_PENDING};
     std::thread connect([&]{
@@ -79,19 +121,24 @@ int main(){
         }
         result=E_FAIL;
     });
-    for(int i=0;i<350;++i){
+    for(int i=0;i<395;++i){
         MSG m{};
         while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE))DispatchMessageW(&m);
         Sleep(10);
+        if(i%50==0)put(h,heartbeat,awakeMs());
         if(i==55)OK(checkIme(true)->put_Color({255,0,0,0}));
         if(i==90){
             checkIme(true);
             assert(get(h,white)==3);
+            checkBars(true,true);
+            OK(island2->put_Content(nullptr));
             put(h,options,1);
         }
         if(i==150){
             checkIme(false);
             assert(get(h,back)==1&&!get(h,white)&&!get(h,L"LumiBar.Indicators"));
+            checkBars(true,false);
+            OK(island2->put_Content(ui2.Get()));
             put(h,options,3);
         }
         if(i==180){
@@ -128,12 +175,28 @@ int main(){
             puts("Live XAML handoff: ordinary exit, timeout, adoption and release OK");
         }
         if(i==210)assert(get(h,active)&&get(h,back)&&get(h,white));
-        if(i==240)put(h,options,0);
+        if(i==240){
+            checkBars(true,true);
+            put(h,options,2);
+        }
+        if(i==270){
+            checkBars(false,false);
+            checkIme(true);
+            put(h,options,1);
+        }
+        if(i==300){
+            checkBars(true,true);
+            put(h,options,3);
+        }
+        if(i==330)put(h,options,0);
         if(i==210||i==340)
             printf("hr=%08lx events=%lu candidate=%lu frames=%lu active=%lu targets=%lu fills=%lu texts=%lu error=%08lx\n",result.load(),get(h,L"LumiBar.Events"),get(h,L"LumiBar.Candidates"),get(h,frames),get(h,active),get(h,targets),get(h,back),get(h,white),get(h,fault));
     }
     connect.join();
+    checkBars(false,false);
+    assert(!get(h,fault));
+    puts("Secondary island: initial, unplug, reattach, transparency toggle and exit restoration OK");
     checkIme(false);
     puts("Tray IME: missed Add, recolor, dark/light and original brush on exit OK");
-    return get(h,L"LumiBar.Indicators")==1&&get(h,back)==1&&get(h,white)==3&&!get(h,active)?0:1;
+    return get(h,L"LumiBar.Indicators")==1&&get(h,back)==3&&get(h,white)==3&&!get(h,active)?0:1;
 }

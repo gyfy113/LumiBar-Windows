@@ -35,7 +35,7 @@ int run(){
             BrushColor color{};
             OK(solid->get_Color(&color));
             assert(action==Change::WhiteText?(color.a==255&&color.r==255&&color.g==255&&color.b==255):color.a==0);
-            if(action==Change::WhiteText){
+            {
                 ComPtr<IndicatorSolid> mutableBrush;
                 OK(after->QueryInterface(id,reinterpret_cast<void**>(mutableBrush.GetAddressOf())));
                 assert(override.unchanged());

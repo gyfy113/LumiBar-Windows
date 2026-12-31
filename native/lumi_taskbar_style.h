@@ -11,6 +11,15 @@ struct Node {
     bool symbolHost=false;
 };
 struct Options { bool transparent=false,white=false,highContrast=false; };
+// Diagnostics may report short names while VisualTreeHelper returns runtime classes.
+inline View canonical(View type,View name){
+    if(type==L"TaskbarFrame"||name==L"TaskbarFrame")return L"Taskbar.TaskbarFrame";
+    if(type==L"SystemTrayFrame"||name==L"SystemTrayFrame")return L"SystemTray.SystemTrayFrame";
+    if(type==L"TaskbarBackground"||name==L"TaskbarBackground")return L"Taskbar.TaskbarBackground";
+    if(type==L"Rectangle")return L"Windows.UI.Xaml.Shapes.Rectangle";
+    if(type==L"TextBlock")return L"Windows.UI.Xaml.Controls.TextBlock";
+    return type;
+}
 // Match actual taskbar elements only. Never target the generic TextBlock type
 // without a known name, or change the root theme inherited by flyouts.
 inline Node child(Node parent,View type,View name){

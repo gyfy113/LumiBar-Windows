@@ -24,7 +24,7 @@ if not exist build mkdir build
 if not exist build_msvc mkdir build_msvc
 del /q build_msvc\*.obj >nul 2>&1
 set "APP_VERSION=%~1"
-if not defined APP_VERSION set "APP_VERSION=1.0.0"
+if not defined APP_VERSION set "APP_VERSION=1.0.1"
 set "APP_CHANNEL=%~2"
 if not defined APP_CHANNEL set "APP_CHANNEL=dev"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\generate-version.ps1 -Version "%APP_VERSION%" -Channel "%APP_CHANNEL%" || exit /b 1

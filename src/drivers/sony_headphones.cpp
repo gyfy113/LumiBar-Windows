@@ -44,7 +44,7 @@ std::vector<Headphones> FindConnectedSony() {
     std::vector<Headphones> out;
     HDEVINFO di = SetupDiGetClassDevsW(nullptr, L"BTHENUM", nullptr, DIGCF_ALLCLASSES | DIGCF_PRESENT);
     if (di == INVALID_HANDLE_VALUE) return out;
-    // Profile nodes look like BTHENUM\{uuid}_VID&0002054C_PID&0D58\...&88C9E8390284_C00000000:
+    // Profile nodes look like BTHENUM\{uuid}_VID&0002054C_PID&0D58\...&021122334458_C00000000:
     // collect the addresses of every node with Sony's Bluetooth SIG vendor id (0x054C, source 2).
     std::set<std::wstring> sony;
     SP_DEVINFO_DATA dd{ sizeof(dd) };

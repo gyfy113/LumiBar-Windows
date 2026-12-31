@@ -121,10 +121,10 @@ struct StringRef {
     ~StringRef(){WindowsDeleteString(value);}
     style::View view()const{return value?WindowsGetStringRawBuffer(value,nullptr):L"";}
 };
-// Reconcile only the tray subtree, on its UI thread, after template churn.
+// Reconcile one frame on its UI thread after template churn.
 // Diagnostics Add events can arrive without a cached parent.
 template<class Visitor>
-void trayText(VisualTree* tree,IDependencyObject* root,style::Node parent,Visitor& visit,int depth=0){
+void recoverTargets(VisualTree* tree,IDependencyObject* root,style::Node parent,Visitor& visit,int depth=0){
     int count=0;
     if(depth>=48||FAILED(tree->GetChildrenCount(root,&count)))return;
     for(int i=0;i<count;++i){
@@ -134,11 +134,13 @@ void trayText(VisualTree* tree,IDependencyObject* root,style::Node parent,Visito
         ComPtr<IndicatorLayout> layout;
         if(FAILED(item->GetRuntimeClassName(&type.value)))continue;
         if(SUCCEEDED(layoutOf(item.Get(),layout)))layout->get_Name(&name.value);
-        auto node=style::child(parent,type.view(),name.view());
-        if(node.excluded)continue;
-        if(style::match(parent,type.view(),name.view(),{false,true,false})==Change::WhiteText)
-            visit(item.Get());
-        else trayText(tree,item.Get(),node,visit,depth+1);
+        auto kind=style::canonical(type.view(),name.view());
+        auto node=style::child(parent,kind,name.view());
+        if(node.excluded||node.root!=parent.root)continue;
+        const bool bar=parent.root==style::Root::Taskbar;
+        auto action=style::match(parent,kind,name.view(),{bar,!bar,false});
+        if(action!=Change::Leave)visit(item.Get());
+        else recoverTargets(tree,item.Get(),node,visit,depth+1);
     }
 }
 enum class Mark { Off, Short, Long };
@@ -212,10 +214,11 @@ public:
             return true;
         }
         if(!element||FAILED(element->GetValue(prop.Get(),&current))||!same(current.Get(),brush.Get()))return false;
-        if(!text)return true;
+
         // A state transition may recolor the same SolidColorBrush in place.
         IndicatorColor color{};
-        return solid&&SUCCEEDED(solid->get_Color(&color))&&color.a==255&&color.r==255&&color.g==255&&color.b==255;
+        return solid&&SUCCEEDED(solid->get_Color(&color))&&
+               (text?(color.a==255&&color.r==255&&color.g==255&&color.b==255):color.a==0);
     }
     HRESULT restore(){
         if(!element)return S_FALSE;
@@ -266,7 +269,7 @@ public:
             L"<SolidColorBrush xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Color='#00000000'/>",brush);
         if(FAILED(hr))return hr;
         text=action==Change::WhiteText;
-        if(text){
+        if(!indicator){
             IID id{};
             hr=IIDFromString(L"{9d850850-66f3-48df-9a8f-824bd5e070af}",&id);
             if(FAILED(hr))return hr;

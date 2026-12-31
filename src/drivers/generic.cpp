@@ -38,7 +38,7 @@ static_assert(MergeConnectedState(true, true));
 static_assert(MergeConnectedState(MergeConnectedState(false, true), false));
 static_assert(MergeConnectedState(MergeConnectedState(false, false), true));
 
-// Bluetooth address from a main device node id ("BTHENUM\DEV_6CFBED129847\..." or "BTHLE\DEV_..."), 0 if none.
+// Bluetooth address from a main device node id ("BTHENUM\DEV_021122334457\..." or "BTHLE\DEV_..."), 0 if none.
 UINT64 BtAddress(const wchar_t* inst) {
     const wchar_t* p = wcsstr(inst, L"\\DEV_");
     if (!p) return 0;
