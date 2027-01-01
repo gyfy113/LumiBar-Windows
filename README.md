@@ -1,6 +1,10 @@
-# LumiBar 1.0.2
+# LumiBar 1.1.0
 
 在 Windows 任务栏查看鼠标、键盘、耳机和手柄电量。把指针移到电量上滚动，就能切换设备。点击可查看充电记录和续航趋势。
+
+在「设置 → 桌面图标布局保护」中，先为每种屏幕组合手动保存一次。登录、解锁或切屏后的自动恢复默认关闭。开启后，桌面和显示配置连续稳定 2 秒才尝试恢复，最长等待 20 秒。自动排列开启、无档案或身份不明确时不会强行移动图标。保存会保留上一版，恢复前另存一次快照供撤销。
+
+命令行支持只读查询 `--desktop-layout-status`、保存 `--desktop-layout-save`、恢复 `--desktop-layout-restore` 和撤销 `--desktop-layout-undo`。本地 `%LOCALAPPDATA%\LumiBar\desktop_layouts.json` 包含图标名称和路径，请勿公开分享。诊断日志 `desktop-layout.log` 仅记录时间和操作结果。
 
 1.0.2 修复了登录时通知区域窗口尺寸为零，导致透明任务栏、白字和电量条都不显示的问题。
 
@@ -52,7 +56,7 @@ powershell.exe -NoProfile -File .\VersionSwitch.ps1 -Action Menu
 在 Windows x64 上使用 w64devkit 2.12.1，将其 `bin` 放在 PATH 首位。另需 Windows PowerShell、Python 3 和 Node.js。请使用干净的源码目录，在仓库根目录运行以下命令。
 
 ```powershell
-make -j6 lumibar-preview VERSION=1.0.2 CHANNEL=dev
+make -j6 lumibar-preview VERSION=1.1.0 CHANNEL=dev
 make test-taskbar test-lumibar
 python tests/lumi_zh_test.py
 node --check prototype/app.js

@@ -36,6 +36,7 @@
 #include "battery_history.h"
 #include "battery_intelligence.h"
 #include "dashboard.h"
+#include "desktop_layout.h"
 #include "lumi_import.h"
 #include "taskbar_check.h"
 #include "charge_estimate.h"
@@ -4034,7 +4035,11 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return TRUE;
         }
+        case WM_DISPLAYCHANGE:
+            if (!g_demo) desktop::trigger(h);
+            return 0;
         case WM_WTSSESSION_CHANGE:
+            if (!g_demo && wp==WTS_SESSION_UNLOCK) desktop::trigger(h);
             if(wp==WTS_SESSION_UNLOCK||wp==WTS_CONSOLE_CONNECT||wp==WTS_REMOTE_CONNECT)
                 WakeNativeBar(wp==WTS_SESSION_UNLOCK?"unlock":"session-connect");
             return 0;
@@ -4086,6 +4091,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             RefreshSoon((UINT)lp);
             return 0;
         case WM_TIMER:
+            if(wp==desktop::Timer){desktop::tick(h);return 0;}
             if(wp==TIMER_BAR_WAKE){CheckBarWake();return 0;}
             if (wp == TIMER_DEBOUNCE) { KillTimer(h, TIMER_DEBOUNCE); SetEvent(g_refreshEvt); }
             if (wp == TIMER_RESUME) {
@@ -4321,6 +4327,10 @@ void dashboard::ToggleOption(bool smart){
 
 std::vector<dashboard::Setting> dashboard::Settings(Group group, HWND owner, int index,
                                                     const Setting* expected, POINT at) {
+    if (group==Group::Desktop) {
+        if (g_demo) return {{L"演示模式下无法管理桌面布局",0,false}};
+        return desktop::settings(owner,index,expected);
+    }
     MenuIcons icons(true);
     MenuContext ctx;
     HMENU root=BuildMenu(icons,ctx);
@@ -4459,6 +4469,7 @@ int EventsToConsole(const wchar_t* args) {
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
+    if (cmdLine && !wcsncmp(cmdLine,L"--desktop-layout-",17)) return desktop::command(cmdLine+17);
     if (cmdLine && !lstrcmpW(cmdLine,L"--taskbar-check")) return taskbar_check::Report();
     if (cmdLine && wcsstr(cmdLine, L"--events")) return EventsToConsole(cmdLine);
     if (cmdLine && wcsstr(cmdLine, L"--personal-check")) return ListJson(true);
@@ -4466,6 +4477,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     if (cmdLine && wcsstr(cmdLine, L"--help")) {
         MessageBoxW(nullptr,
                     L"LumiBar 命令行选项\n\n"
+                    L"--desktop-layout-status    只读查询桌面布局\n"
+                    L"--desktop-layout-save    保存当前桌面布局\n"
+                    L"--desktop-layout-restore    恢复当前屏幕布局\n"
+                    L"--desktop-layout-undo    撤销上次恢复\n"
                     L"--taskbar-check    只读检查任务栏样式和主题\n"
                     L"--list    列出设备及电量\n"
                     L"--json    以 JSON 格式输出设备及电量\n"
@@ -4633,6 +4648,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     volume_popup::SetLightTheme(g_lightTaskbar);
     app_volume::Init();
     g_nativeBar=!g_demo&&LoadBoolSetting(L"NativeTaskbar",false);
+    if(!g_demo)desktop::trigger(g_hwnd);
     if(!g_demo)g_sessionNotifications=WTSRegisterSessionNotification(g_hwnd,NOTIFY_FOR_THIS_SESSION)!=FALSE;
     WakeNativeBar(g_sessionNotifications?"startup-wts":"startup-fallback");
     SetTimer(g_hwnd, TIMER_WIDGET, 1000, nullptr);

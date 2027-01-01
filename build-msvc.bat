@@ -24,7 +24,7 @@ if not exist build mkdir build
 if not exist build_msvc mkdir build_msvc
 del /q build_msvc\*.obj >nul 2>&1
 set "APP_VERSION=%~1"
-if not defined APP_VERSION set "APP_VERSION=1.0.2"
+if not defined APP_VERSION set "APP_VERSION=1.1.0"
 set "APP_CHANNEL=%~2"
 if not defined APP_CHANNEL set "APP_CHANNEL=dev"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\generate-version.ps1 -Version "%APP_VERSION%" -Channel "%APP_CHANNEL%" || exit /b 1
@@ -42,6 +42,6 @@ cl.exe /nologo /std:c++17 /permissive- /O2 /EHsc /utf-8 /W3 /MT ^
 link.exe /nologo /SUBSYSTEM:WINDOWS /ENTRY:wWinMainCRTStartup /OPT:REF ^
     build_msvc\*.obj build_msvc\app.res ^
     hid.lib setupapi.lib cfgmgr32.lib ole32.lib oleaut32.lib comctl32.lib gdi32.lib user32.lib shell32.lib advapi32.lib ^
-    runtimeobject.lib ws2_32.lib winhttp.lib bcrypt.lib version.lib bluetoothapis.lib d3d11.lib dxgi.lib d2d1.lib dcomp.lib dwmapi.lib wtsapi32.lib ^
+    runtimeobject.lib ws2_32.lib winhttp.lib bcrypt.lib version.lib bluetoothapis.lib d3d11.lib dxgi.lib d2d1.lib dcomp.lib dwmapi.lib wtsapi32.lib shcore.lib shlwapi.lib uuid.lib ^
     /OUT:LumiBar.exe || exit /b 1
 echo Built LumiBar.exe with MSVC

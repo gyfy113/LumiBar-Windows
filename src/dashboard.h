@@ -29,7 +29,7 @@ void SelectDevice(const std::wstring& key);
 } // namespace dashboard
 
 namespace dashboard {
-enum class Group { Devices, Display, Battery, Audio, General, Support };
+enum class Group { Devices, Display, Battery, Audio, General, Support, Desktop };
 enum class Quick { More, Earlier, Later, Alert, Visibility };
 struct DeviceOptions { bool smart, hideSleep, keepMouse; };
 DeviceOptions Options();
@@ -42,8 +42,10 @@ struct Setting {
     DeviceStatus device{};
     bool earlier=false, later=false, pinned=false;
     Quick action=Quick::More;
+    std::wstring profileKey;
 };
 std::vector<Setting> Settings(Group group, HWND owner, int index=-1,
                               const Setting* expected=nullptr, POINT at={});
 void Navigate(int page);
+void RefreshDesktopLayout();
 }

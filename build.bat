@@ -5,7 +5,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 if not exist build mkdir build
 set "APP_VERSION=%~1"
-if not defined APP_VERSION set "APP_VERSION=1.0.2"
+if not defined APP_VERSION set "APP_VERSION=1.1.0"
 set "APP_CHANNEL=%~2"
 if not defined APP_CHANNEL set "APP_CHANNEL=dev"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\generate-version.ps1 -Version "%APP_VERSION%" -Channel "%APP_CHANNEL%" || exit /b 1
@@ -21,5 +21,5 @@ g++ -std=c++17 -Os -municode -mwindows -static -s -ffunction-sections -fdata-sec
     -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -Wall -Wno-missing-field-initializers ^
     !SOURCES! ^
     build\app_res.o -o LumiBar.exe ^
-    -lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lcomctl32 -lgdi32 -lruntimeobject -lws2_32 -lwinhttp -lbcrypt -lversion -lbluetoothapis -ld3d11 -ldxgi -ld2d1 -ldcomp -ldwmapi -lwtsapi32 || exit /b 1
+    -lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lcomctl32 -lgdi32 -lruntimeobject -lws2_32 -lwinhttp -lbcrypt -lversion -lbluetoothapis -ld3d11 -ldxgi -ld2d1 -ldcomp -ldwmapi -lwtsapi32 -lshcore -lshlwapi -luuid || exit /b 1
 echo Built LumiBar.exe

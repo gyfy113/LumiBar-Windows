@@ -1,13 +1,13 @@
 # Builds LumiBar.exe with MinGW-w64 (MSYS2 MINGW64/UCRT64 shell, or any mingw g++ on PATH).
 CXX      ?= g++
 WINDRES  ?= windres
-VERSION  ?= 1.0.2
+VERSION  ?= 1.1.0
 CHANNEL  ?= dev
 .DEFAULT_GOAL := lumibar-preview
 CXXFLAGS ?= -std=c++17 -Os -Wall -Wno-missing-field-initializers -ffunction-sections -fdata-sections \
             -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00
 LDFLAGS  ?= -municode -mwindows -static -s -Wl,--gc-sections
-LIBS     := -lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lcomctl32 -lgdi32 -lruntimeobject -lws2_32 -lwinhttp -lbcrypt -lversion -lbluetoothapis -ld3d11 -ldxgi -ld2d1 -ldcomp -ldwmapi -lwtsapi32
+LIBS     := -lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lcomctl32 -lgdi32 -lruntimeobject -lws2_32 -lwinhttp -lbcrypt -lversion -lbluetoothapis -ld3d11 -ldxgi -ld2d1 -ldcomp -ldwmapi -lwtsapi32 -lshcore -lshlwapi -luuid
 
 SRC := $(filter-out src/update_%.cpp,$(wildcard src/*.cpp)) $(wildcard src/drivers/*.cpp)
 OBJ := $(patsubst src/%.cpp,build/%.o,$(SRC)) build/app_res.o
@@ -299,6 +299,8 @@ FORCE:
 
 .PHONY: test-lumibar
 test-lumibar: $(OBJ) RedmiCheck.exe InterfaceCheck.exe runtime.json
+	$(CXX) $(CXXFLAGS) -static tests/desktop_layout_test.cpp -o build/desktop_layout_test.exe
+	./build/desktop_layout_test.exe
 	$(CXX) $(CXXFLAGS) -static tests/lumi_startup_test.cpp -o build/startup_test.exe
 	./build/startup_test.exe
 	powershell.exe -NoProfile -File tests/VersionSwitchTest.ps1

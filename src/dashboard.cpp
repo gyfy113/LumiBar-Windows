@@ -714,11 +714,11 @@ void PaintChargingHistory(HWND w, HDC dc, const RECT& area) {
 
 int g_group=1, g_offset=0;
 std::vector<Setting> g_rows;
-const wchar_t* groups[]={L"设备管理",L"任务栏显示",L"电量与提醒",L"音频与快捷键",L"常规",L"关于与支持"};
-const wchar_t* hints[]={L"上下移动调整基础顺序，点击设备名称查看更多选项",L"调整图标样式、设备数量和休眠显示",L"管理历史记录、检查间隔和充电提醒",L"调整麦克风、耳机和应用音量",L"管理界面语言与启动选项",L"查看版本和反馈渠道"};
+const wchar_t* groups[]={L"设备管理",L"任务栏显示",L"电量与提醒",L"音频与快捷键",L"常规",L"关于与支持",L"桌面图标布局保护"};
+const wchar_t* hints[]={L"上下移动调整基础顺序，点击设备名称查看更多选项",L"调整图标样式、设备数量和休眠显示",L"管理历史记录、检查间隔和充电提醒",L"调整麦克风、耳机和应用音量",L"管理界面语言与启动选项",L"查看版本和反馈渠道",L"只恢复已保存的屏幕组合，自动排列开启时跳过"};
 bool CompactSettings(HWND w) {
     RECT r{};GetClientRect(w,&r);
-    return Narrow(w) || r.bottom<Ui(w,360);
+    return Narrow(w) || r.bottom<Ui(w,400);
 }
 void LoadRows(HWND w) {
     g_rows=Settings(static_cast<Group>(g_group),w);
@@ -823,7 +823,7 @@ void PaintSettings(HWND w,HDC dc,const RECT& area) {
         SelectObject(dc,g_fontBold);
         Text(dc,std::wstring(groups[g_group])+L"    ▾",r,P().blue,center);
     } else {
-    for(int i=0;i<6;i++) {
+    for(int i=0;i<int(std::size(groups));i++) {
         RECT r=Category(w,i);
         if(i==g_group) RoundedRect(dc,r,P().activeTab,P().activeTab,Ui(w,9));
         SelectObject(dc,i==g_group?g_fontBold:g_fontRegular);
@@ -878,7 +878,7 @@ void PaintSettings(HWND w,HDC dc,const RECT& area) {
             std::wstring value=entry.value;
             if (CompactSettings(w) && value==L"图标（紧凑，百分比）") value=L"紧凑百分比";
             if (CompactSettings(w) && value==L"图标（紧凑，条形）") value=L"紧凑条形";
-            Text(dc,entry.popup?value+L"   ›":L"打开",r,P().text,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS);
+            Text(dc,entry.popup?value+L"   ›":g_group==int(Group::Desktop)?L"执行":L"打开",r,P().text,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS);
         }
     }
     if(count>page) {
@@ -898,14 +898,14 @@ void SettingsClick(HWND w,POINT pt) {
         RECT box{Ui(w,14),Ui(w,73),client.right-Ui(w,14),Ui(w,112)};
         if (PtInRect(&box,pt)) {
             HMENU m=CreatePopupMenu();
-            for (int i=0;i<6;i++) AppendMenuW(m,MF_STRING|(i==g_group?MF_CHECKED:0),i+1,groups[i]);
+            for (int i=0;i<int(std::size(groups));i++) AppendMenuW(m,MF_STRING|(i==g_group?MF_CHECKED:0),i+1,groups[i]);
             POINT pos{box.left+Rail(w),box.bottom};ClientToScreen(w,&pos);
             UINT pick=TrackPopupMenuEx(m,TPM_RETURNCMD|TPM_NONOTIFY,pos.x,pos.y,w,nullptr);
             DestroyMenu(m);
             if(pick) {g_group=pick-1;g_offset=0;LoadRows(w);InvalidateRect(w,nullptr,FALSE);}
             return;
         }
-    } else for(int i=0;i<6;i++) {
+    } else for(int i=0;i<int(std::size(groups));i++) {
         RECT r=Category(w,i);
         if(PtInRect(&r,pt)) { g_group=i;g_offset=0;LoadRows(w);InvalidateRect(w,nullptr,FALSE);return; }
     }
@@ -1154,6 +1154,10 @@ LRESULT CALLBACK DashboardProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             ResetFonts(w);
             return 0;
         }
+        case WM_DISPLAYCHANGE:
+        case WM_ACTIVATE:
+            if (msg==WM_DISPLAYCHANGE || LOWORD(wp)!=WA_INACTIVE) RefreshDesktopLayout();
+            break;
         case WM_SETTINGCHANGE: {
             if (lp && !lstrcmpW(reinterpret_cast<LPCWSTR>(lp), L"ImmersiveColorSet")) {
                 ApplyTheme(w);
@@ -1231,6 +1235,12 @@ LRESULT CALLBACK DashboardProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 
 } // namespace
 
+void RefreshDesktopLayout() {
+    if (g_dashWnd && g_selectedTab==4 && g_group==int(Group::Desktop)) {
+        LoadRows(g_dashWnd);
+        InvalidateRect(g_dashWnd,nullptr,FALSE);
+    }
+}
 void Navigate(int page) {
     if (!g_dashWnd || page<0 || page>4) return;
     g_selectedTab=page;
@@ -1299,7 +1309,7 @@ void UpdateDevices(const std::vector<DeviceStatus>& devices, const battery_histo
     for (int i=0;i<(int)g_devices.size();i++) if (g_devices[i].key==previous) g_selectedDeviceIndex=i;
     g_store = store;
     if(g_selectedTab==0) FitHeight(g_dashWnd);
-    if(g_dashWnd && g_selectedTab==4) LoadRows(g_dashWnd);
+    if(g_dashWnd && g_selectedTab==4 && g_group!=int(Group::Desktop)) LoadRows(g_dashWnd);
     if (g_selectedDeviceIndex >= static_cast<int>(g_devices.size())) {
         g_selectedDeviceIndex = 0;
     }
