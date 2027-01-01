@@ -421,6 +421,15 @@ IUIAutomationCondition* StringCondition(IUIAutomation* uia, PROPERTYID prop, con
 bool IncludeTrayIcons(RECT& tray, const RECT& bar, bool rtl, const Span& s, ULONGLONG now) {
     if (!s.hasClock || s.rtl != rtl || !EqualRect(&bar, &s.bounds) || (now > s.sampled && now - s.sampled > 10000))
         return false;
+    // Only a fresh XAML sample can supply a missing native tray edge.
+    if (IsRectEmpty(&tray)) {
+        if (s.clockLeft < bar.left || s.clockRight > bar.right || s.clockLeft >= s.clockRight)
+            return false;
+        tray = bar;
+        if (rtl) tray.right = s.clockRight;
+        else tray.left = s.clockLeft;
+        return true;
+    }
     if (rtl) tray.right = std::max<LONG>(tray.right, s.clockRight);
     else tray.left = std::min<LONG>(tray.left, s.clockLeft);
     return true;
@@ -3093,8 +3102,9 @@ bool Reposition() {
     HWND tray = FindWindowExW(g_taskbar, nullptr, L"TrayNotifyWnd", nullptr);
     RECT tr{};
     if (!tray || !GetWindowRect(tray, &tr)) return true;
-    if (tr.right <= tr.left || tr.bottom <= tr.top) return true;
-    if (tr.right <= bar.left || tr.left >= bar.right || tr.bottom <= bar.top || tr.top >= bar.bottom)
+    if (IsRectEmpty(&tr)) {
+        if (g_vertical) return true;
+    } else if (tr.right <= bar.left || tr.left >= bar.right || tr.bottom <= bar.top || tr.top >= bar.bottom)
         return true;
     if (g_vertical) {
         // Left or right taskbar (PR #321): the column sits just above the notification area, centred in
@@ -3168,6 +3178,7 @@ bool Reposition() {
     for (const auto& s : g_spans)
         if (s.bar == g_taskbar) sampled = IncludeTrayIcons(tr, bar, rtl, s, now);
     ReleaseSRWLockShared(&g_wbLock);
+    if (IsRectEmpty(&tr)) return true;
     if (g_wbWake && g_trayRefresh.request(rawTray, tr, g_lastTray, rtl, Px(4), now)) {
         AcquireSRWLockExclusive(&g_wbLock);
         ++g_sampleGeneration;

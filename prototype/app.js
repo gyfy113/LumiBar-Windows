@@ -116,10 +116,10 @@ function logos(){
 }
 function draw(){
  app.className='app '+['','medium','narrow'][s.size]
- $('header').innerHTML=`<div class="brand"><div class="mark">${marks[s.logo]}</div>LumiBar<small>1.0.1　/　模拟数据</small></div><div class="tools">${seg('size',['自适应','中窗','窄窗'])}${s.size?btn('size',0,'还原','resetSize'):''}${btn('tab',5,'图标方案','outline')}</div>`
+ $('header').innerHTML=`<div class="brand"><div class="mark">${marks[s.logo]}</div>LumiBar<small>1.0.2　/　模拟数据</small></div><div class="tools">${seg('size',['自适应','中窗','窄窗'])}${s.size?btn('size',0,'还原','resetSize'):''}${btn('tab',5,'图标方案','outline')}</div>`
  $('.side').innerHTML=names.map((n,i)=>(i===4?'<hr>':'')+btn('tab',i,icon(i)+`<span>${n}</span>`,(s.tab===i?'on ':'')+(i===4?'bottom':''),n)).join('')
  main.innerHTML=[overview,()=>detail(devices[s.id]),historyView,taskbar,()=>title('设置','本页的更改仅在当前预览中保留')+`<div class="box">${toggle('alert','低电量提醒','仅精确百分比设备 <= 15% 时提示（四格档位不触发误报）')}${toggle('auto','智能排序','优先显示低电量和正在充电的设备')}${toggle('hide','隐藏休眠设备','仅影响任务栏外设图标')}${row('图标方案','当前使用 '+s.logo,btn('tab',5,'选择'+icon(13),'outline'))}${row('模拟设备','恢复初始电量、置顶和连接状态',btn('reset',0,'重置','outline'))}</div>`,logos][s.tab]()
- main.innerHTML+='<p class="note">1.0.1 交互预览　·　设备、电量和记录均为模拟数据（不访问硬件）</p>'
+ main.innerHTML+='<p class="note">1.0.2 交互预览　·　设备、电量和记录均为模拟数据（不访问硬件）</p>'
  $('.mount')?.append(bar)
  drawBar()
 }

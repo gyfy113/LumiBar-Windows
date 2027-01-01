@@ -13,7 +13,33 @@ static LSTATUS IgnoreWrite(HKEY,LPCWSTR,LPCWSTR,DWORD,LPCVOID,DWORD){return ERRO
 #include "../src/main.cpp"
 #undef TrackPopupMenuEx
 #undef RegSetKeyValueW
+static void TestEarlyLogon(){
+    assert(!NativeBarHostReady(nullptr,0,0));
+    HWND bar=CreateWindowW(L"STATIC",L"",WS_POPUP,0,1380,2560,60,nullptr,nullptr,nullptr,nullptr);
+    assert(bar && !NativeBarHostReady(bar,1,1));
+    WNDCLASSW wc{};
+    wc.lpfnWndProc=DefWindowProcW;
+    wc.hInstance=GetModuleHandleW(nullptr);
+    auto child=[&](LPCWSTR name){
+        wc.lpszClassName=name;
+        assert(RegisterClassW(&wc));
+        HWND h=CreateWindowW(name,L"",WS_CHILD,0,0,0,0,bar,nullptr,wc.hInstance,nullptr);
+        assert(h);
+        return h;
+    };
+    HWND tray=child(L"TrayNotifyWnd");
+    assert(!NativeBarHostReady(bar,1,1));
+    child(L"Windows.UI.Composition.DesktopWindowContentBridge");
+    RECT r{};
+    assert(GetWindowRect(tray,&r) && IsRectEmpty(&r));
+    assert(!NativeBarHostReady(bar,1,0) && !NativeBarHostReady(bar,1,2));
+    assert(NativeBarHostReady(bar,1,1));
+    DestroyWindow(bar);
+    UnregisterClassW(wc.lpszClassName,wc.hInstance);
+    UnregisterClassW(L"TrayNotifyWnd",wc.hInstance);
+}
 int main(){
+    TestEarlyLogon();
     using namespace dashboard;
     g_demo=true;
     g_useWidget=true;

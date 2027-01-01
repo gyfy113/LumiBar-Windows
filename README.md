@@ -1,6 +1,8 @@
-# LumiBar 1.0.1
+# LumiBar 1.0.2
 
 在 Windows 任务栏查看鼠标、键盘、耳机和手柄电量。把指针移到电量上滚动，就能切换设备。点击可查看充电记录和续航趋势。
+
+1.0.2 修复了登录时通知区域窗口尺寸为零，导致透明任务栏、白字和电量条都不显示的问题。
 
 1.0.1 修复了多屏环境下副屏任务栏偶尔不透明的问题，会补扫遗漏的任务栏背景。
 
@@ -50,7 +52,7 @@ powershell.exe -NoProfile -File .\VersionSwitch.ps1 -Action Menu
 在 Windows x64 上使用 w64devkit 2.12.1，将其 `bin` 放在 PATH 首位。另需 Windows PowerShell、Python 3 和 Node.js。请使用干净的源码目录，在仓库根目录运行以下命令。
 
 ```powershell
-make -j6 lumibar-preview VERSION=1.0.1 CHANNEL=dev
+make -j6 lumibar-preview VERSION=1.0.2 CHANNEL=dev
 make test-taskbar test-lumibar
 python tests/lumi_zh_test.py
 node --check prototype/app.js

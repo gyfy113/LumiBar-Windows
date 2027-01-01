@@ -3090,6 +3090,14 @@ void StopNativeBar(){
         g_barChild=nullptr;
     }
 }
+// Explorer can leave the legacy TrayNotifyWnd at 0x0 indefinitely.
+// Wait for the same XAML host the controller connects to instead.
+bool NativeBarHostReady(HWND taskbar, DWORD pid, DWORD shellPid){
+    RECT bounds{};
+    return taskbar && pid && pid==shellPid &&
+        GetWindowRect(taskbar,&bounds) && !IsRectEmpty(&bounds) &&
+        FindWindowExW(taskbar,nullptr,L"Windows.UI.Composition.DesktopWindowContentBridge",nullptr);
+}
 void NativeBarTick(){
     if(!g_nativeBar||g_demo)return;
     auto now=GetTickCount64();
@@ -3124,11 +3132,9 @@ void NativeBarTick(){
         g_barRetry.due=now+500;
         return;
     }
-    // Shell_TrayWnd can appear before the tray. Wait without charging a
-    // controller failure against a shell that cannot host the widget yet.
-    RECT trayRect{};
-    HWND tray=FindWindowExW(taskbar,nullptr,L"TrayNotifyWnd",nullptr);
-    if(!tray||!GetWindowRect(tray,&trayRect)||IsRectEmpty(&trayRect))return;
+    DWORD shellPid=0;
+    GetWindowThreadProcessId(GetShellWindow(),&shellPid);
+    if(!NativeBarHostReady(taskbar,pid,shellPid))return;
     g_barRetry.trayReady(now);
     // Keep the ordinary 1 s widget timer as a fallback if WTS is unavailable.
     // Do not repeatedly spawn the helper behind a locked desktop.

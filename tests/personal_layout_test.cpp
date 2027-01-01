@@ -132,6 +132,26 @@ static void TestFiveDevices(){
 }
 
 static void TestTrayChevron() {
+    // Early logon: the legacy window remains at the origin with no area.
+    const RECT primary{0,1380,2560,1440};
+    RECT empty{0,1380,0,1380};
+    Span icons{};
+    icons.bounds = primary;
+    icons.sampled = 100;
+    assert(!IncludeTrayIcons(empty, primary, false, icons, 101));
+    icons.hasClock = true;
+    icons.clockLeft = 2255;
+    icons.clockRight = 2560;
+    assert(!IncludeTrayIcons(empty, primary, false, icons, 10101));
+    assert(IsRectEmpty(&empty));
+    assert(IncludeTrayIcons(empty, primary, false, icons, 101));
+    assert(empty.left == 2255 && empty.right == 2560 && !IsRectEmpty(&empty));
+    empty = {};
+    icons.rtl = true;
+    icons.clockLeft = 0;
+    icons.clockRight = 305;
+    assert(IncludeTrayIcons(empty, primary, true, icons, 101) && empty.right == 305);
+
     const RECT bar{0,1528,2560,1600};
     Span s{};
     s.bounds = bar;
